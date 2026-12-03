@@ -21,14 +21,17 @@ La armadura es un diseño original, armado con piezas geométricas.
 | 💨 Soltarla con un movimiento rápido | Sale volando y queda descartada |
 | 🤏 Pellizcar en el vacío y mover la mano | Gira el modelo |
 | 🤏🤏 Pellizcar con las dos manos | Acercar o alejar |
+| 🖐🖐 Abrir las dos manos un instante | Todo se separa; sepáralas más o júntalas para abrir o cerrar |
+| 🔍 Señalar una pieza y apuntar 1 s al botón «Ver detalle» | Vista de detalle de esa pieza |
 | ✊ Sostener el puño hasta que se llene el círculo | Reensambla: todo vuelve a su lugar |
-| ☝️ Apuntar 1 s a un botón de la derecha | Expandir o juntar, reensamblar, holograma o blindaje, guantelete o armadura |
+| ☝️ Apuntar 1 s a un botón de la derecha | Expandir o juntar, ver detalle, reensamblar, holograma o blindaje, guantelete o armadura |
 
 **Ratón y teclado:**
 
 - Arrastra una pieza para moverla, o el vacío para girar.
 - La rueda acerca o aleja.
-- `E` expandir · `R` reensamblar · `V` vista · `G` modelo · `M` sonido · `H` ayuda.
+- Doble clic en una pieza, o clic en su nombre en la lista: vista de detalle.
+- `E` expandir · `R` reensamblar · `V` vista · `G` modelo · `D` detalle · `←` `→` otra pieza · `Esc` volver · `M` sonido · `H` ayuda.
 
 ## Control estable
 El control está ajustado para que nada se dispare por accidente:
@@ -38,7 +41,15 @@ El control está ajustado para que nada se dispare por accidente:
 - **Selección:** solo cambia si señalas otra pieza un momento. Al pellizcar se agarra la pieza que señalabas justo antes, aunque el dedo se mueva al cerrar la pinza.
 - **Movimiento:** la pieza agarrada sigue el centro de la palma, que no se mueve al pellizcar.
 - **Giro:** es suave y casi sin inercia; el modelo solo gira solo tras 6 s sin manos.
-- **Acciones grandes:** expandir o cambiar de modelo se hacen con botones que se activan al apuntarlos 1 s, no con poses que se hacen sin querer.
+- **Separar con las dos manos:** solo se activa si ambas manos siguen abiertas un instante (un círculo muestra el progreso). Las demás acciones grandes usan botones que se activan al apuntarlos 1 s, y un botón que queda bajo el dedo al cambiar de pantalla no se dispara solo.
+
+## Vista de detalle
+La pieza pasa sola al centro, ampliada, con:
+
+- **Ficha técnica:** descripción, especificaciones, medidas reales en cm y número de componentes. Los datos son ficticios.
+- **Cotas de plano:** alto y ancho dibujados alrededor de la pieza.
+- **Despiece interno:** abre las dos manos (o usa el botón «Despiece») y cada componente se aparta del centro. El puño lo vuelve a juntar.
+- **Navegación:** botones ▶ ◀ para recorrer todas las piezas sin tener que señalarlas, y ✖ para volver.
 
 ## El guantelete: 16 piezas
 Estructura del antebrazo, carcasas dorsal y ventral, sistema hidráulico con pistones y mangueras, módulo de energía, muñequera con rodamiento, estructura de la mano, placa palmar, repulsor, placa del dorso con ranuras de ventilación, nudillera, y los cinco dedos articulados (tres falanges, cada uno con sus articulaciones).

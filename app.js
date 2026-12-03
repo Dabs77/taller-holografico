@@ -8,6 +8,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { HandLandmarker, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
 import { HandTracker, makeScreenMap } from "./hands.js";
 import { buildArmor, HOLO } from "./armor.js";
+import { DETAILS } from "./details.js";
 
 const WASM_URL = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm";
 const MODEL_URL = "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
@@ -28,6 +29,7 @@ const CFG = {
   fistTime: 0.8, // s de puño para reensamblar
   dwell: 0.9, // s apuntando a un botón para activarlo
   idleSpin: 6, // s sin manos antes de girar sola
+  spreadTime: 0.35, // s con las dos manos abiertas para empezar a separar las piezas
 };
 
 const $ = (s) => document.querySelector(s);
@@ -179,6 +181,10 @@ const S = {
   lastInteract: -100,
   lastHands: -100,
   mode: "",
+  detail: null, // pieza en la vista de detalle
+  dExplode: 0, // despiece interno de la pieza en detalle
+  dExplodeT: 0,
+  lastPointed: null,
 };
 const save = () => localStorage.setItem("taller.settings", JSON.stringify({ model: S.model, view: S.view }));
 const models = {};
@@ -186,6 +192,10 @@ let parts = [];
 let hitMeshes = [];
 const hands = new Map(); // id de mano → estado de control (pellizco, cursor, selección, acción)
 let zoom = null; // las dos manos pellizcando
+let spread = null; // las dos manos abiertas: separar o juntar
+let spreadT = 0;
+let prevDetail = null;
+const REAL_HEIGHT = { guante: 52, armadura: 192 }; // cm, para las medidas de la ficha
 let lastAssemble = -10;
 
 const raycaster = new THREE.Raycaster();
@@ -196,6 +206,7 @@ const pxToWorld = (depth) => (2 * depth * Math.tan(THREE.MathUtils.degToRad(FOV 
 const alive = (p) => p.state !== "gone" && p.state !== "thrown";
 
 function pick(p) {
+  if (S.detail) return null;
   raycaster.setFromCamera(ndc(p), camera);
   const hits = raycaster.intersectObjects(hitMeshes.filter((m) => alive(m.userData.part)), false);
   if (hits.length) return hits[0].object.userData.part;
@@ -235,6 +246,15 @@ function setModel(kind) {
     model.add(p.group);
   }
   hitMeshes = parts.flatMap((p) => p.hit);
+  if (S.detail) closeDetail();
+  model.updateMatrixWorld(true);
+  const all = new THREE.Box3();
+  for (const p of parts) {
+    prepPart(p);
+    all.union(p.lbox.clone().translate(p.home));
+  }
+  S.cmPerUnit = REAL_HEIGHT[kind] / all.getSize(new THREE.Vector3()).y;
+  S.lastPointed = null;
   S.model = kind;
   S.explode = S.explodeT = 0;
   S.scale = kind === "guante" ? 1.3 : 1;
@@ -259,6 +279,13 @@ function setView(v) {
 
 function reassemble(t) {
   lastAssemble = t;
+  if (S.detail) {
+    // en la vista de detalle el puño solo junta el despiece
+    S.dExplodeT = 0;
+    sfx.assemble();
+    log.push({ type: "assemble" });
+    return;
+  }
   S.explodeT = 0;
   for (const hs of hands.values()) if (hs.action?.type === "grab") hs.action = null;
   for (const p of parts) {
@@ -274,28 +301,145 @@ function reassemble(t) {
   log.push({ type: "assemble" });
 }
 function toggleExplode() {
-  S.explodeT = S.explodeT > 0.5 ? 0 : 1;
+  if (S.detail) S.dExplodeT = S.dExplodeT > 0.5 ? 0 : 1;
+  else S.explodeT = S.explodeT > 0.5 ? 0 : 1;
   sfx.expand();
   log.push({ type: "explode", value: S.explodeT });
 }
 
+// ---------------------------------------------------------------- Vista de detalle
+/** Caja de la pieza en su propio sistema y la dirección en que se aparta cada componente en el despiece. */
+function prepPart(p) {
+  if (p.lbox) return;
+  const inv = p.group.matrixWorld.clone().invert();
+  const lbox = new THREE.Box3();
+  const comps = [];
+  p.group.traverse((o) => {
+    if (!o.isMesh) return;
+    o.geometry.computeBoundingBox();
+    const rel = inv.clone().multiply(o.matrixWorld);
+    const box = o.geometry.boundingBox.clone().applyMatrix4(rel);
+    lbox.union(box);
+    const parentQ = new THREE.Quaternion();
+    inv.clone().multiply(o.parent.matrixWorld).decompose(new THREE.Vector3(), parentQ, new THREE.Vector3());
+    comps.push({ m: o, home: o.position.clone(), c: box.getCenter(new THREE.Vector3()), parentQ: parentQ.invert() });
+  });
+  const center = lbox.getCenter(new THREE.Vector3());
+  const size = lbox.getSize(new THREE.Vector3());
+  const maxDim = Math.max(size.x, size.y, size.z);
+  comps.forEach((c, i) => {
+    const d = c.c.clone().sub(center);
+    if (d.length() < maxDim * 0.04) {
+      const a = i * 2.39996;
+      d.set(Math.cos(a), Math.sin(a * 0.7) * 0.6, Math.sin(a));
+    }
+    const len = d.length();
+    // en el sistema de la pieza: hacia afuera, proporcional a la distancia al centro
+    const v = d.normalize().multiplyScalar(maxDim * 0.16 + len * 0.65);
+    c.off = v.applyQuaternion(c.parentQ);
+  });
+  Object.assign(p, { lbox, comps, center, size, maxDim, fit: THREE.MathUtils.clamp(1.9 / maxDim, 0.5, 14) });
+}
+function applyDespiece(p, k) {
+  for (const c of p.comps) c.m.position.copy(c.home).addScaledVector(c.off, k);
+}
+function openDetail(part) {
+  if (!part) return;
+  if (!alive(part)) part = parts.find(alive);
+  if (!part) return;
+  for (const hs of hands.values()) hs.action = null;
+  if (S.detail) {
+    applyDespiece(S.detail, 0);
+    S.detail.state = "model";
+  } else S.savedScale = S.scale;
+  if (part.state !== "model") model.attach(part.group);
+  part.state = "detail";
+  S.detail = part;
+  S.dExplode = S.dExplodeT = 0;
+  S.scale = 1;
+  Object.assign(S, { yaw: 0.45, pitch: 0.15, vyaw: 0 }); // vista de tres cuartos
+  prevDetail = null;
+  resetButtons();
+  fillDetailCard(part);
+  document.body.classList.add("detail");
+  sfx.expand();
+  log.push({ type: "detail", part: part.key });
+}
+function closeDetail() {
+  const p = S.detail;
+  if (!p) return;
+  p.state = "model";
+  prevDetail = p;
+  S.detail = null;
+  S.dExplodeT = 0;
+  S.scale = S.savedScale ?? 1;
+  resetButtons();
+  document.body.classList.remove("detail");
+  log.push({ type: "detailClose" });
+}
+function stepDetail(dir) {
+  const list = parts.filter((p) => alive(p));
+  const i = list.indexOf(S.detail);
+  openDetail(list[(i + dir + list.length) % list.length]);
+}
+const fmtCm = (u) => {
+  const cm = u * S.cmPerUnit;
+  return (cm < 10 ? cm.toFixed(1) : Math.round(cm)).toString().replace(".", ",") + " cm";
+};
+function fillDetailCard(p) {
+  const d = DETAILS[p.key.replace(/-?1$/, "")] ?? { desc: "", specs: {} };
+  const list = parts.filter((q) => alive(q));
+  $("#dIndex").textContent = `Pieza ${list.indexOf(p) + 1} de ${list.length}`;
+  $("#dName").textContent = p.name;
+  $("#dDesc").textContent = d.desc;
+  const rows = Object.entries(d.specs).map(([k, v]) => [k, v]);
+  rows.push(["Medidas", `${fmtCm(p.size.x)} × ${fmtCm(p.size.y)} × ${fmtCm(p.size.z)}`]);
+  rows.push(["Componentes", `${p.comps.length}`]);
+  $("#dSpecs").innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
+}
+function setExplodeTarget(v) {
+  if (S.detail) S.dExplodeT = v;
+  else S.explodeT = v;
+}
+
 // ---------------------------------------------------------------- Botones que se activan apuntando
-const BUTTONS = [
+const toggleView = () => {
+  setView(S.view === "holo" ? "metal" : "holo");
+  if (S.detail) fillDetailCard(S.detail);
+};
+const detailTarget = () => (S.lastPointed && alive(S.lastPointed) ? S.lastPointed : parts.find(alive));
+const VIEW_BTN = { id: "view", icon: () => (S.view === "holo" ? "🔩" : "🧊"), label: () => (S.view === "holo" ? "Ver blindaje" : "Ver holograma"), run: toggleView };
+const NORMAL_BUTTONS = [
   { id: "explode", icon: () => (S.explodeT > 0.5 ? "🧲" : "💥"), label: () => (S.explodeT > 0.5 ? "Juntar" : "Expandir"), run: toggleExplode },
+  { id: "detail", icon: () => "🔍", label: () => "Ver detalle", sub: () => detailTarget()?.name, run: () => openDetail(detailTarget()) },
   { id: "assemble", icon: () => "↺", label: () => "Reensamblar", run: (t) => reassemble(t) },
-  { id: "view", icon: () => (S.view === "holo" ? "🔩" : "🧊"), label: () => (S.view === "holo" ? "Ver blindaje" : "Ver holograma"), run: () => setView(S.view === "holo" ? "metal" : "holo") },
+  VIEW_BTN,
   { id: "model", icon: () => (S.model === "guante" ? "🦾" : "🧤"), label: () => (S.model === "guante" ? "Armadura" : "Guantelete"), run: () => setModel(S.model === "guante" ? "armadura" : "guante") },
 ];
+const DETAIL_BUTTONS = [
+  { id: "despiece", icon: () => (S.dExplodeT > 0.5 ? "🧲" : "💥"), label: () => (S.dExplodeT > 0.5 ? "Juntar" : "Despiece"), run: () => toggleExplode() },
+  { id: "next", icon: () => "▶", label: () => "Siguiente", run: () => stepDetail(1) },
+  { id: "prev", icon: () => "◀", label: () => "Anterior", run: () => stepDetail(-1) },
+  VIEW_BTN,
+  { id: "back", icon: () => "✖", label: () => "Volver", run: () => closeDetail() },
+];
+const buttons = () => (S.detail ? DETAIL_BUTTONS : NORMAL_BUTTONS);
 function layoutButtons() {
-  const w = 126;
-  const h = 56;
-  const gap = 12;
-  const total = BUTTONS.length * h + (BUTTONS.length - 1) * gap;
-  BUTTONS.forEach((b, i) => Object.assign(b, { x: W - w - 18, y: H / 2 - total / 2 + i * (h + gap) + 30, w, h, p: b.p ?? 0, armed: b.armed ?? true }));
+  const w = 150;
+  const h = 54;
+  const gap = 10;
+  for (const set of [NORMAL_BUTTONS, DETAIL_BUTTONS]) {
+    const total = set.length * h + (set.length - 1) * gap;
+    set.forEach((b, i) => Object.assign(b, { x: W - w - 18, y: Math.max(80, H / 2 - total / 2 + 20) + i * (h + gap), w, h, p: b.p ?? 0, armed: b.armed ?? true }));
+  }
+}
+/** Al cambiar de pantalla otro botón puede quedar bajo el dedo: hay que salir de él antes de usarlo. */
+function resetButtons() {
+  for (const b of [...NORMAL_BUTTONS, ...DETAIL_BUTTONS]) Object.assign(b, { p: 0, armed: false });
 }
 const inButton = (b, c) => c.x >= b.x && c.x <= b.x + b.w && c.y >= b.y && c.y <= b.y + b.h;
 function updateButtons(t, dt, cursors) {
-  for (const b of BUTTONS) {
+  for (const b of buttons()) {
     const over = cursors.some((c) => inButton(b, c));
     if (!over) {
       b.armed = true;
@@ -439,7 +583,8 @@ function updateHands(t, dt) {
     hs.started = !prev && hs.pinch;
     hs.ended = prev && !hs.pinch;
     // selección estable: cambia solo si señalas otra pieza un momento
-    if (!hs.pinch && !fist) {
+    if (S.detail) hs.hover = null;
+    else if (!hs.pinch && !fist) {
       const cand = pick(hs.cursor);
       if (cand === hs.hover) hs.candT = 0;
       else {
@@ -449,7 +594,10 @@ function updateHands(t, dt) {
         if (hs.candT >= (cand ? CFG.hoverSwitch : CFG.hoverLose)) {
           hs.hover = cand;
           hs.candT = 0;
-          if (cand) sfx.hover();
+          if (cand) {
+            sfx.hover();
+            S.lastPointed = cand;
+          }
           log.push({ type: "hover", part: cand?.key ?? null });
         }
       }
@@ -476,6 +624,27 @@ function updateHands(t, dt) {
     S.lastInteract = t;
     S.mode = "🤏🤏 Acercar / alejar";
   } else zoom = null;
+
+  // dos manos abiertas: al abrirlas se separa todo; separarlas o juntarlas abre o cierra más
+  const opens = states.filter((hs) => hs.h.gesture === "open" && !hs.pinch && !hs.action);
+  if (opens.length >= 2 && !zoom) {
+    const [a, b] = opens;
+    const d = Math.hypot(a.palm.x - b.palm.x, a.palm.y - b.palm.y);
+    spreadT += dt;
+    if (!spread && spreadT >= CFG.spreadTime) {
+      spread = { d0: Math.max(d, 120) };
+      setExplodeTarget(1);
+      sfx.expand();
+      log.push({ type: "spread" });
+    }
+    if (spread) {
+      setExplodeTarget(THREE.MathUtils.clamp((d / spread.d0 - 0.35) / 0.65, 0, 1.6));
+      S.lastInteract = t;
+    }
+  } else {
+    spreadT = 0;
+    spread = null;
+  }
 
   for (const hs of states) {
     if (hs.ended) release(hs, t);
@@ -510,12 +679,15 @@ function updateHands(t, dt) {
   }
   if (!states.some((hs) => hs.pinch)) {
     const fisting = states.find((hs) => hs.fist > 0.15);
-    S.mode = fisting ? "✊ Sostén el puño para reensamblar" : states.length ? "☝️ Señala una pieza · 🤏 pellizca para agarrarla" : "";
+    if (fisting) S.mode = S.detail ? "✊ Sostén el puño para juntar el despiece" : "✊ Sostén el puño para reensamblar";
+    else if (spread) S.mode = "🖐🖐 Separa las manos para abrir más · júntalas para cerrar";
+    else if (S.detail) S.mode = states.length ? "🖐🖐 Abre las dos manos: despiece · 🤏 gira · ▶ siguiente pieza" : "";
+    else S.mode = states.length ? "☝️ Señala una pieza · 🤏 agárrala · 🖐🖐 abre las dos manos: separar" : "";
   }
   const shown = states.find((hs) => hs.action?.type === "grab")?.action.part ?? states.find((hs) => hs.hover)?.hover;
   if (shown) S.callout = shown;
   S.hoverParts = new Set(states.map((hs) => hs.hover).filter(Boolean));
-  updateButtons(t, dt, states.filter((hs) => !hs.action).map((hs) => hs.cursor));
+  updateButtons(t, dt, spread ? [] : states.filter((hs) => !hs.action).map((hs) => hs.cursor));
 }
 
 // ---------------------------------------------------------------- Ratón y teclado
@@ -524,7 +696,7 @@ hud.addEventListener("pointerdown", (e) => {
   sfx.init();
   const c = { x: e.clientX, y: e.clientY };
   const t = performance.now() / 1000;
-  const btn = BUTTONS.find((b) => inButton(b, c));
+  const btn = buttons().find((b) => inButton(b, c));
   if (btn) {
     sfx.click();
     btn.run(t);
@@ -543,7 +715,7 @@ hud.addEventListener("pointermove", (e) => {
     const p = pick(c);
     if (p && p !== S.mouseHover) sfx.hover();
     S.mouseHover = p;
-    if (p) S.callout = p;
+    if (p) S.callout = S.lastPointed = p;
     return;
   }
   mouse.palm = c;
@@ -565,6 +737,9 @@ hud.addEventListener("pointerup", () => {
   if (mouse) release(mouse, performance.now() / 1000);
   mouse = null;
 });
+hud.addEventListener("dblclick", (e) => {
+  if (!S.detail) openDetail(pick({ x: e.clientX, y: e.clientY }));
+});
 hud.addEventListener("wheel", (e) => {
   S.scale = THREE.MathUtils.clamp(S.scale * Math.exp(-e.deltaY * 0.001), 0.4, 3);
   S.lastInteract = performance.now() / 1000;
@@ -572,9 +747,12 @@ hud.addEventListener("wheel", (e) => {
 addEventListener("keydown", (e) => {
   const k = e.key.toLowerCase();
   const t = performance.now() / 1000;
-  if (k === "v") BUTTONS[2].run(t);
-  else if (k === "g") BUTTONS[3].run(t);
+  if (k === "v") toggleView();
+  else if (k === "g" && !S.detail) setModel(S.model === "guante" ? "armadura" : "guante");
   else if (k === "e") toggleExplode();
+  else if (k === "d") S.detail ? closeDetail() : openDetail(detailTarget());
+  else if (k === "escape") closeDetail();
+  else if (S.detail && (k === "arrowright" || k === "arrowleft")) stepDetail(k === "arrowright" ? 1 : -1);
   else if (k === "r" || k === " ") {
     e.preventDefault();
     reassemble(t);
@@ -595,7 +773,9 @@ function buildList() {
   for (const p of parts) {
     const li = document.createElement("li");
     li.innerHTML = `<i></i>${p.name}`;
-    li.addEventListener("mouseenter", () => (S.callout = S.mouseHover = p));
+    li.addEventListener("mouseenter", () => (S.callout = S.mouseHover = S.lastPointed = p));
+    li.addEventListener("click", () => openDetail(p));
+    li.title = "Ver detalle";
     li.addEventListener("mouseleave", () => (S.mouseHover = null));
     ul.appendChild(li);
     p.li = li;
@@ -605,7 +785,7 @@ function updateList() {
   let sep = 0;
   let gone = 0;
   for (const p of parts) {
-    const st = !alive(p) ? "gone" : p.state === "model" ? "ok" : "sep";
+    const st = !alive(p) ? "gone" : p.state === "model" || p.state === "detail" ? "ok" : "sep";
     if (st === "sep") sep++;
     if (st === "gone") gone++;
     if (p.li.dataset.st !== st) p.li.dataset.st = st;
@@ -620,6 +800,16 @@ function updateList() {
 function animate(t, dt) {
   const k = 1 - Math.exp(-dt * 8);
   S.explode += (S.explodeT - S.explode) * k;
+  S.dExplode += (S.dExplodeT - S.dExplode) * (1 - Math.exp(-dt * 6));
+  if (S.detail) applyDespiece(S.detail, S.dExplode);
+  else if (prevDetail) {
+    applyDespiece(prevDetail, S.dExplode);
+    if (S.dExplode < 0.002) {
+      applyDespiece(prevDetail, 0);
+      S.dExplode = 0;
+      prevDetail = null;
+    }
+  }
   const orbiting = [...hands.values()].some((hs) => hs.action?.type === "orbit" && hs.pinch) || mouse?.action?.type === "orbit";
   if (!orbiting) {
     S.yaw += S.vyaw * dt;
@@ -632,9 +822,20 @@ function animate(t, dt) {
   const scanY = model.position.y + Math.sin(t * 1.4) * 1.15 * model.scale.x;
   const ident = new THREE.Quaternion();
   const one = new THREE.Vector3(1, 1, 1);
+  const detailPos = new THREE.Vector3();
   for (const p of parts) {
     const g = p.group;
-    if (p.state === "model") {
+    p.dim = (p.dim ?? 1) + ((S.detail && p !== S.detail ? 0 : 1) - (p.dim ?? 1)) * (1 - Math.exp(-dt * 7));
+    if (p.state !== "gone") g.visible = p.dim > 0.02;
+    if (p.state === "detail") {
+      // la pieza pasa al centro, grande y sola
+      detailPos.copy(p.center).multiplyScalar(-p.fit);
+      detailPos.y += 0.05;
+      g.position.lerp(detailPos, 1 - Math.exp(-dt * 6));
+      g.quaternion.slerp(ident, 1 - Math.exp(-dt * 6));
+      g.scale.lerp(new THREE.Vector3(p.fit, p.fit, p.fit), 1 - Math.exp(-dt * 6));
+      p.alpha = Math.min(1, p.alpha + dt * 1.5);
+    } else if (p.state === "model") {
       g.position.lerp(p.home.clone().addScaledVector(p.dir, S.explode), 1 - Math.exp(-dt * 7));
       g.quaternion.slerp(ident, 1 - Math.exp(-dt * 6));
       g.scale.lerp(one, 1 - Math.exp(-dt * 6));
@@ -653,9 +854,9 @@ function animate(t, dt) {
         g.visible = false;
       }
     }
-    const target = p.state === "held" ? 1 : S.hoverParts?.has(p) || p === S.mouseHover ? 0.75 : 0;
+    const target = p.state === "held" ? 1 : !S.detail && (S.hoverParts?.has(p) || p === S.mouseHover) ? 0.75 : 0;
     p.hi += (target - p.hi) * (1 - Math.exp(-dt * 12));
-    p.setLook(p.hi, Math.max(0, p.alpha), t, scanY);
+    p.setLook(p.hi, Math.max(0, p.alpha) * p.dim, t, scanY);
   }
   rings[0].rotation.z = t * 0.35;
   rings[1].rotation.z = -t * 0.22;
@@ -663,10 +864,61 @@ function animate(t, dt) {
 
 // ---------------------------------------------------------------- HUD 2D
 const BONES = [[0, 1], [1, 2], [2, 3], [3, 4], [0, 5], [5, 6], [6, 7], [7, 8], [5, 9], [9, 10], [10, 11], [11, 12], [9, 13], [13, 14], [14, 15], [15, 16], [13, 17], [0, 17], [17, 18], [18, 19], [19, 20]];
+/** Cotas como en un plano: alto a la izquierda y ancho abajo de la pieza en detalle. */
+function drawDims(p) {
+  const b = p.lbox;
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  const v = new THREE.Vector3();
+  for (let i = 0; i < 8; i++) {
+    v.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).applyMatrix4(p.group.matrixWorld).project(camera);
+    const sx = (v.x + 1) * 0.5 * W;
+    const sy = (1 - v.y) * 0.5 * H;
+    x0 = Math.min(x0, sx);
+    x1 = Math.max(x1, sx);
+    y0 = Math.min(y0, sy);
+    y1 = Math.max(y1, sy);
+  }
+  const a = Math.min(1, Math.max(0, 1 - S.dExplode * 2)) * 0.9;
+  if (a < 0.05) return;
+  hctx.save();
+  hctx.globalAlpha = a;
+  hctx.strokeStyle = "#ffb347";
+  hctx.fillStyle = "#ffcf85";
+  hctx.lineWidth = 1;
+  hctx.setLineDash([4, 4]);
+  hctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
+  hctx.setLineDash([]);
+  const lx = x0 - 28;
+  const ly = y1 + 28;
+  hctx.beginPath();
+  hctx.moveTo(lx, y0);
+  hctx.lineTo(lx, y1);
+  hctx.moveTo(lx - 6, y0);
+  hctx.lineTo(lx + 6, y0);
+  hctx.moveTo(lx - 6, y1);
+  hctx.lineTo(lx + 6, y1);
+  hctx.moveTo(x0, ly);
+  hctx.lineTo(x1, ly);
+  hctx.moveTo(x0, ly - 6);
+  hctx.lineTo(x0, ly + 6);
+  hctx.moveTo(x1, ly - 6);
+  hctx.lineTo(x1, ly + 6);
+  hctx.stroke();
+  hctx.font = "600 12px ui-monospace, Menlo, monospace";
+  hctx.textAlign = "center";
+  hctx.fillText(`Ancho ${fmtCm(p.size.x)}`, (x0 + x1) / 2, ly + 18);
+  hctx.translate(lx - 10, (y0 + y1) / 2);
+  hctx.rotate(-Math.PI / 2);
+  hctx.fillText(`Alto ${fmtCm(p.size.y)}`, 0, 0);
+  hctx.restore();
+}
 function drawHUD(t) {
   hctx.clearRect(0, 0, W, H);
   // botones
-  for (const b of BUTTONS) {
+  for (const b of buttons()) {
     hctx.beginPath();
     hctx.roundRect(b.x, b.y, b.w, b.h, 6);
     hctx.fillStyle = b.p > 0 ? "rgba(56,214,255,0.16)" : "rgba(4,16,24,0.6)";
@@ -681,9 +933,16 @@ function drawHUD(t) {
     hctx.fillStyle = "#cff4ff";
     hctx.font = "20px system-ui";
     hctx.fillText(b.icon(), b.x + 10, b.y + b.h / 2 + 7);
+    const sub = b.sub?.();
     hctx.font = "600 12px ui-monospace, Menlo, monospace";
-    hctx.fillText(b.label(), b.x + 40, b.y + b.h / 2 + 5);
+    hctx.fillText(b.label(), b.x + 40, b.y + b.h / 2 + (sub ? -2 : 5));
+    if (sub) {
+      hctx.font = "10px ui-monospace, Menlo, monospace";
+      hctx.fillStyle = "#ffcf85";
+      hctx.fillText(sub.length > 15 ? sub.slice(0, 14) + "…" : sub, b.x + 40, b.y + b.h / 2 + 13);
+    }
   }
+  if (S.detail) drawDims(S.detail);
   // manos
   for (const hs of hands.values()) {
     const h = hs.h;
@@ -710,6 +969,14 @@ function drawHUD(t) {
       hctx.arc(c.x, c.y, 2.5, 0, Math.PI * 2);
       hctx.fill();
     }
+    // progreso de las dos manos abiertas
+    if (!spread && spreadT > 0.05 && h.gesture === "open") {
+      hctx.strokeStyle = "#7cf0ff";
+      hctx.lineWidth = 4;
+      hctx.beginPath();
+      hctx.arc(h.palm.x, h.palm.y, 46, -Math.PI / 2, -Math.PI / 2 + Math.min(1, spreadT / CFG.spreadTime) * Math.PI * 2);
+      hctx.stroke();
+    }
     // progreso del puño
     if (hs.fist > 0.1) {
       hctx.strokeStyle = "#ffb347";
@@ -722,7 +989,7 @@ function drawHUD(t) {
   // ficha técnica de la pieza señalada o agarrada
   const active = S.callout && (S.hoverParts?.has(S.callout) || S.mouseHover === S.callout || S.callout.state === "held");
   S.calloutA += ((active ? 1 : 0) - S.calloutA) * 0.2;
-  if (S.callout && S.calloutA > 0.02 && alive(S.callout)) {
+  if (S.callout && S.calloutA > 0.02 && alive(S.callout) && !S.detail) {
     const p = S.callout;
     const sp = screenOf(p);
     const right = sp.x < W * 0.55;
@@ -867,7 +1134,7 @@ async function start() {
   setTimeout(() => $("#help").classList.add("hidden"), 9000);
 }
 
-window.__holo = { S, CFG, setView, setModel, reassemble, hands, tracker, BUTTONS, get parts() { return parts; }, screenOf: (key) => screenOf(parts.find((p) => p.key === key)) };
+window.__holo = { S, CFG, setView, setModel, reassemble, openDetail, closeDetail, hands, tracker, get BUTTONS() { return buttons(); }, get parts() { return parts; }, screenOf: (key) => screenOf(parts.find((p) => p.key === key)) };
 addEventListener("resize", resize);
 $("#startBtn").addEventListener("click", start);
 resize();

@@ -16,7 +16,7 @@
 
   <header id="top">
     <div class="brand"><b>TALLER HOLOGRÁFICO</b><span id="modelName">Guantelete · G-07</span></div>
-    <div id="hint">☝️ Señala · 🤏 agarra · 💨 suelta rápido: lanzar · 🤏🤏 zoom · ✊ reensamblar · ☝️ apunta 1 s a un botón</div>
+    <div id="hint">☝️ Señala · 🤏 agarra · 💨 suelta rápido: lanzar · 🖐🖐 separar · 🔍 detalle · ✊ reensamblar · ☝️ apunta 1 s a un botón</div>
     <div class="tools">
       <button id="helpBtn" title="Ayuda (H)">❔</button>
       <button id="muteBtn" title="Sonido (M)">🔊</button>
@@ -29,6 +29,14 @@
     <div id="stats"></div>
   </aside>
 
+  <aside id="detail">
+    <small id="dIndex"></small>
+    <h2 id="dName"></h2>
+    <p id="dDesc"></p>
+    <dl id="dSpecs"></dl>
+    <small class="dHint">🖐🖐 Abre las dos manos: despiece · 🤏 gira · ▶ siguiente · ✖ volver</small>
+  </aside>
+
   <aside id="help">
     <b>Gestos</b>
     <ul>
@@ -37,10 +45,12 @@
       <li>💨 Suéltala <b>con un movimiento rápido</b>: sale volando y queda descartada.</li>
       <li>🤏 Pellizca en el vacío y mueve la mano: <b>gira</b> el modelo.</li>
       <li>🤏🤏 Pellizca con las dos manos y sepáralas o júntalas: <b>acercar / alejar</b>.</li>
+      <li>🖐🖐 <b>Abre las dos manos</b> un instante: todo se separa. Sepáralas más o júntalas para abrir o cerrar.</li>
+      <li>🔍 <b>Ver detalle</b>: señala una pieza y apunta al botón 🔍 (o haz clic en su nombre). Verás su ficha, sus medidas y su despiece.</li>
       <li>✊ Sostén el <b>puño</b> hasta que se llene el círculo: todo vuelve a su lugar.</li>
       <li>☝️ Apunta un momento a los <b>botones de la derecha</b>: expandir, reensamblar, cambiar de vista o de modelo.</li>
     </ul>
-    <small>Consejo: mano a 40–80 cm de la cámara y con buena luz. Teclas: E expandir · R reensamblar · V vista · G modelo · M sonido · H ayuda</small>
+    <small>Consejo: mano a 40–80 cm de la cámara y con buena luz. Teclas: E expandir · R reensamblar · V vista · G modelo · D detalle · ← → otra pieza · Esc volver · M sonido · H ayuda</small>
   </aside>
 
   <div id="mode"></div>

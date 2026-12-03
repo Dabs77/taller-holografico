@@ -56,6 +56,18 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #01060a; c
 #startBtn { padding: 13px 28px; font: 600 15px var(--mono); letter-spacing: 0.15em; color: #001218; background: var(--holo); border: 0; border-radius: 3px; cursor: pointer; box-shadow: 0 0 24px rgba(56, 214, 255, 0.5); }
 #startBtn:disabled { opacity: 0.6; }
 
+#detail { position: fixed; left: 12px; top: 84px; width: 300px; max-height: calc(100vh - 150px); overflow: auto; padding: 14px 16px; background: var(--ui); border: 1px solid #ffb34766; border-radius: 4px; z-index: 5; font-size: 12px; line-height: 1.5; display: none; }
+#detail small { color: #ffcf85; letter-spacing: 0.15em; text-transform: uppercase; font-size: 10px; }
+#detail h2 { margin: 4px 0 8px; font-size: 17px; color: #ffcf85; letter-spacing: 0.05em; }
+#detail p { margin-bottom: 10px; color: #e3f6ff; }
+#detail dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin-bottom: 12px; padding-top: 8px; border-top: 1px solid var(--holo-dim); }
+#detail dt { color: var(--holo); opacity: 0.8; }
+#detail dd { color: #fff; text-align: right; }
+#detail .dHint { display: block; text-transform: none; letter-spacing: 0; line-height: 1.5; }
+body.detail #detail { display: block; }
+body.detail #panel { display: none; }
+#parts li { cursor: pointer; }
+
 @media (max-width: 900px) {
   #panel, #help, .brand span { display: none; }
 }
