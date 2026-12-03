@@ -28,14 +28,31 @@ La armadura es un diseño original, armado con piezas geométricas.
 
 - Arrastra una pieza para moverla, o el vacío para girar la armadura.
 - La rueda cambia la escala.
-- `E` expande · `R` reensambla · `M` sonido · `H` ayuda.
+- `V` holograma o blindaje · `E` expande · `R` reensambla · `M` sonido · `H` ayuda.
 
-## Las 18 piezas
-Casco, coraza pectoral, núcleo de energía, placas abdominales, cinturón, propulsores dorsales, y hombreras, brazos, guanteletes, muslos, espinilleras y botas de cada lado. Cada una tiene su ficha (ficticia) y su estado en el panel: en su lugar, fuera de lugar o descartada.
+## La armadura: 20 piezas
+- **Cabeza y torso:** casco, coraza pectoral, núcleo de energía, placas abdominales, cinturón y propulsores dorsales.
+- **De cada lado:** hombrera, brazo, antebrazo, guantelete, muslo, espinillera y bota.
+
+Cada pieza tiene una ficha técnica ficticia y su estado en el panel: en su lugar, fuera de lugar o descartada.
+
+**Diseño:**
+- **Traje interior** con musculatura.
+- **Placas curvas** que envuelven el cuerpo: pectorales alrededor del núcleo, 8 placas abdominales, placa dorsal, faldones de cadera y costillas laterales.
+- **Casco:** careta con aberturas para los ojos, cresta, mejillas y protectores de oído.
+- **Hombreras** de tres capas.
+- **Brazos y piernas:** codos y rodillas articulados, y pistones hidráulicos en los antebrazos.
+- **Manos** con dedos de tres falanges y repulsor en la palma.
+- **Botas** con puntera y propulsor.
+
+**Dos vistas** (botón 🧊/🔩 o tecla `V`):
+- **Holograma**, con bordes y líneas de alambre.
+- **Blindaje**, en metal real: grafito azulado y titanio con luces de energía.
 
 ## Cómo funciona
 - **[MediaPipe Hand Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker):** sigue las dos manos y reconoce pellizco, puño y mano abierta.
 - **Selección:** un *raycast* desde el cursor de la mano decide qué pieza se señala o se agarra.
+- **Las piezas:** son superficies de revolución (*lathe*) para el cuerpo y placas extruidas con bisel, subdivididas y curvadas para envolver el torso y las extremidades.
 - **Holograma:** cada pieza está hecha con **Three.js**:
   - un *shader* de borde (fresnel) con líneas de barrido y un escáner que sube y baja;
   - contornos de alambre;

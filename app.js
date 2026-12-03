@@ -4,6 +4,7 @@ import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { HandLandmarker, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
 import { HandTracker, makeScreenMap, Point2Filter } from "./hands.js";
 import { buildArmor, HOLO } from "./armor.js";
@@ -78,6 +79,14 @@ renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 100);
 camera.position.set(0, 0, 8);
+
+// luces para la vista de blindaje metálico (el holograma no las usa)
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+const key = new THREE.DirectionalLight(0xffffff, 2.2);
+key.position.set(2.5, 4, 5);
+const rim = new THREE.DirectionalLight(0x5fd8ff, 2.5);
+rim.position.set(-3, 2, -4);
+scene.add(key, rim, new THREE.HemisphereLight(0x9fdcff, 0x101418, 0.6));
 
 // fondo: la cámara en espejo, oscura y teñida de azul, con una retícula tenue
 const videoTex = new THREE.VideoTexture(video);
@@ -157,6 +166,7 @@ const S = {
   calloutA: 0,
   lastInteract: -10,
   mode: "",
+  view: "holo",
 };
 const roles = new Map(); // id de mano → { type: "grab" | "orbit", ... }
 let two = null; // las dos manos pellizcando: mover y escalar todo el modelo
@@ -411,7 +421,8 @@ hud.addEventListener("wheel", (e) => {
 });
 addEventListener("keydown", (e) => {
   const k = e.key.toLowerCase();
-  if (k === "e") {
+  if (k === "v") toggleView();
+  else if (k === "e") {
     S.explodeT = S.explodeT > 0.5 ? 0 : 1;
     sfx.expand();
   } else if (k === "r" || k === " ") {
@@ -420,6 +431,22 @@ addEventListener("keydown", (e) => {
   } else if (k === "m") toggleMute();
   else if (k === "h") $("#help").classList.toggle("hidden");
 });
+function setView(v) {
+  S.view = v;
+  for (const p of parts) p.setMode(v);
+  const metal = v === "metal";
+  renderer.toneMapping = metal ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping;
+  renderer.toneMappingExposure = metal ? 0.95 : 1;
+  bloom.strength = metal ? 0.35 : 0.55;
+  bloom.threshold = metal ? 1.0 : 0.6;
+  $("#viewBtn").textContent = metal ? "🔩" : "🧊";
+  $("#viewBtn").title = metal ? "Vista: blindaje metálico (V)" : "Vista: holograma (V)";
+  log.push({ type: "view", view: v });
+}
+function toggleView() {
+  setView(S.view === "holo" ? "metal" : "holo");
+}
+$("#viewBtn").addEventListener("click", toggleView);
 function toggleMute() {
   sfx.muted = !sfx.muted;
   $("#muteBtn").textContent = sfx.muted ? "🔇" : "🔊";
@@ -692,7 +719,7 @@ async function start() {
   }
 }
 
-window.__holo = { S, parts, roles, tracker, screenOf: (key) => screenOf(parts.find((p) => p.key === key)), reassemble };
+window.__holo = { S, setView, parts, roles, tracker, screenOf: (key) => screenOf(parts.find((p) => p.key === key)), reassemble };
 addEventListener("resize", resize);
 $("#startBtn").addEventListener("click", start);
 resize();
