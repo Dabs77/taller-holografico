@@ -1,0 +1,61 @@
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --holo: #38d6ff;
+  --holo-dim: rgba(56, 214, 255, 0.35);
+  --hot: #ffb347;
+  --ui: rgba(4, 16, 24, 0.6);
+  --fg: #cff4ff;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+html, body { width: 100%; height: 100%; overflow: hidden; background: #01060a; color: var(--fg); font-family: var(--mono); }
+#video { position: fixed; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+#three, #hud { position: fixed; inset: 0; width: 100%; height: 100%; }
+#hud { touch-action: none; cursor: crosshair; }
+
+#top { position: fixed; top: 12px; left: 12px; right: 12px; display: flex; align-items: center; gap: 14px; pointer-events: none; z-index: 5; }
+#top > * { pointer-events: auto; }
+.brand, #hint, .tools { padding: 8px 14px; background: var(--ui); border: 1px solid var(--holo-dim); border-radius: 4px; backdrop-filter: blur(6px); }
+.brand { display: flex; flex-direction: column; line-height: 1.25; }
+.brand b { letter-spacing: 0.18em; color: var(--holo); font-size: 14px; text-shadow: 0 0 10px rgba(56, 214, 255, 0.6); }
+.brand span { font-size: 11px; opacity: 0.7; }
+#hint { margin: 0 auto; font-size: 12px; text-align: center; }
+.tools { display: flex; gap: 6px; padding: 6px; }
+.tools button { width: 34px; height: 30px; font-size: 15px; color: var(--fg); background: rgba(56, 214, 255, 0.08); border: 1px solid var(--holo-dim); border-radius: 3px; cursor: pointer; }
+.tools button:hover { background: rgba(56, 214, 255, 0.2); }
+
+#panel { position: fixed; left: 12px; top: 84px; width: 210px; padding: 10px 12px; background: var(--ui); border: 1px solid var(--holo-dim); border-radius: 4px; z-index: 5; font-size: 12px; }
+#panel h2 { font-size: 11px; letter-spacing: 0.2em; color: var(--holo); margin-bottom: 6px; }
+#parts { list-style: none; display: grid; gap: 2px; }
+#parts li { display: flex; align-items: center; gap: 7px; padding: 2px 4px; border-radius: 2px; cursor: default; }
+#parts li i { width: 7px; height: 7px; border-radius: 50%; background: var(--holo); box-shadow: 0 0 6px var(--holo); flex: none; }
+#parts li[data-st="sep"] i { background: var(--hot); box-shadow: 0 0 6px var(--hot); }
+#parts li[data-st="gone"] { opacity: 0.4; text-decoration: line-through; }
+#parts li[data-st="gone"] i { background: #ff4d6a; box-shadow: none; }
+#parts li.hot { background: rgba(255, 179, 71, 0.18); color: #ffe2b0; }
+#stats { display: grid; gap: 2px; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--holo-dim); }
+#stats span { display: flex; justify-content: space-between; }
+#stats b { color: var(--holo); }
+
+#help { position: fixed; right: 12px; top: 84px; max-width: 300px; padding: 10px 14px; font-size: 12px; line-height: 1.5; background: var(--ui); border: 1px solid var(--holo-dim); border-radius: 4px; z-index: 5; }
+#help b:first-child { color: var(--holo); letter-spacing: 0.15em; }
+#help ul { list-style: none; margin: 6px 0; display: grid; gap: 4px; }
+#help small { opacity: 0.6; }
+#help.hidden { display: none; }
+
+#mode { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); padding: 7px 16px; font-size: 13px; letter-spacing: 0.08em; color: var(--holo); background: var(--ui); border: 1px solid var(--holo-dim); border-radius: 4px; z-index: 5; }
+#mode:empty { display: none; }
+
+#start { position: fixed; inset: 0; display: grid; place-items: center; background: radial-gradient(circle at 50% 45%, rgba(10, 60, 80, 0.75), rgba(1, 6, 10, 0.97) 70%); z-index: 20; }
+#start.hidden { display: none; }
+.card { max-width: 480px; padding: 34px; text-align: center; background: rgba(3, 18, 26, 0.92); border: 1px solid var(--holo-dim); border-radius: 6px; box-shadow: 0 0 40px rgba(56, 214, 255, 0.15); }
+.card h1 { font-size: 24px; letter-spacing: 0.22em; color: var(--holo); text-shadow: 0 0 14px rgba(56, 214, 255, 0.7); margin-bottom: 14px; }
+.card p { line-height: 1.55; margin-bottom: 14px; font-size: 14px; }
+.card .muted { font-size: 12px; opacity: 0.65; }
+#startBtn { padding: 13px 28px; font: 600 15px var(--mono); letter-spacing: 0.15em; color: #001218; background: var(--holo); border: 0; border-radius: 3px; cursor: pointer; box-shadow: 0 0 24px rgba(56, 214, 255, 0.5); }
+#startBtn:disabled { opacity: 0.6; }
+
+@media (max-width: 900px) {
+  #panel, #help, .brand span { display: none; }
+}

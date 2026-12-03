@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Taller holográfico</title>
+  <link rel="stylesheet" href="style.css" />
+  <script type="importmap">
+    { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
+  </script>
+</head>
+<body>
+  <video id="video" autoplay playsinline muted></video>
+  <canvas id="three"></canvas>
+  <canvas id="hud"></canvas>
+
+  <header id="top">
+    <div class="brand"><b>TALLER HOLOGRÁFICO</b><span>Prototipo de armadura · A-01</span></div>
+    <div id="hint">☝️ Señala · 🤏 agarra y mueve · 💨 lanza para descartar · 🖐🖐 separa las manos para expandir · ✊ reensamblar</div>
+    <div class="tools">
+      <button id="explodeBtn" title="Expandir / juntar (E)">💥</button>
+      <button id="resetBtn" title="Reensamblar y centrar (R)">↺</button>
+      <button id="muteBtn" title="Sonido (M)">🔊</button>
+    </div>
+  </header>
+
+  <aside id="panel">
+    <h2>Piezas</h2>
+    <ul id="parts"></ul>
+    <div id="stats"></div>
+  </aside>
+
+  <aside id="help">
+    <b>Gestos</b>
+    <ul>
+      <li>☝️ <b>Señala</b> una pieza con el índice: aparece su ficha técnica.</li>
+      <li>🤏 <b>Pellizca</b> una pieza para agarrarla, muévela y gira la muñeca para rotarla. Suéltala y queda flotando.</li>
+      <li>💨 Suéltala <b>lanzándola rápido</b>: queda descartada.</li>
+      <li>🤏 Pellizca en el vacío y arrastra: <b>gira</b> la armadura.</li>
+      <li>🤏🤏 Pellizca con las dos manos: <b>mueve y escala</b> todo.</li>
+      <li>🖐🖐 Abre las dos manos y <b>sepáralas</b>: vista expandida. Júntalas para cerrarla.</li>
+      <li>✊ <b>Puño</b> medio segundo: todas las piezas vuelven a su lugar.</li>
+    </ul>
+    <small>Ratón: arrastra · rueda escala · E expandir · R reensamblar · M sonido · H ayuda</small>
+  </aside>
+
+  <div id="mode"></div>
+
+  <div id="start">
+    <div class="card">
+      <h1>TALLER HOLOGRÁFICO</h1>
+      <p>Una armadura en holograma que manejas con las manos: expándela, toma sus piezas, gíralas, lánzalas y vuelve a armarla con el puño.</p>
+      <p class="muted">Diseño original. Todo se procesa en tu navegador; el video no sale de tu equipo. Mejor con sonido.</p>
+      <button id="startBtn">Iniciar sistema</button>
+    </div>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
