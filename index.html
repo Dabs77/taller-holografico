@@ -15,12 +15,10 @@
   <canvas id="hud"></canvas>
 
   <header id="top">
-    <div class="brand"><b>TALLER HOLOGRÁFICO</b><span>Prototipo de armadura · A-01</span></div>
-    <div id="hint">☝️ Señala · 🤏 agarra y mueve · 💨 lanza para descartar · 🖐🖐 separa las manos para expandir · ✊ reensamblar</div>
+    <div class="brand"><b>TALLER HOLOGRÁFICO</b><span id="modelName">Guantelete · G-07</span></div>
+    <div id="hint">☝️ Señala · 🤏 agarra · 💨 suelta rápido: lanzar · 🤏🤏 zoom · ✊ reensamblar · ☝️ apunta 1 s a un botón</div>
     <div class="tools">
-      <button id="viewBtn" title="Vista: holograma (V)">🧊</button>
-      <button id="explodeBtn" title="Expandir / juntar (E)">💥</button>
-      <button id="resetBtn" title="Reensamblar y centrar (R)">↺</button>
+      <button id="helpBtn" title="Ayuda (H)">❔</button>
       <button id="muteBtn" title="Sonido (M)">🔊</button>
     </div>
   </header>
@@ -34,15 +32,15 @@
   <aside id="help">
     <b>Gestos</b>
     <ul>
-      <li>☝️ <b>Señala</b> una pieza con el índice: aparece su ficha técnica.</li>
-      <li>🤏 <b>Pellizca</b> una pieza para agarrarla, muévela y gira la muñeca para rotarla. Suéltala y queda flotando.</li>
-      <li>💨 Suéltala <b>lanzándola rápido</b>: queda descartada.</li>
-      <li>🤏 Pellizca en el vacío y arrastra: <b>gira</b> la armadura.</li>
-      <li>🤏🤏 Pellizca con las dos manos: <b>mueve y escala</b> todo.</li>
-      <li>🖐🖐 Abre las dos manos y <b>sepáralas</b>: vista expandida. Júntalas para cerrarla.</li>
-      <li>✊ <b>Puño</b> medio segundo: todas las piezas vuelven a su lugar.</li>
+      <li>☝️ <b>Señala</b> una pieza con el índice: se ilumina y aparece su ficha técnica.</li>
+      <li>🤏 <b>Pellizca</b> (pulgar con índice) para agarrar la pieza señalada y mueve la mano. Abre los dedos y queda flotando.</li>
+      <li>💨 Suéltala <b>con un movimiento rápido</b>: sale volando y queda descartada.</li>
+      <li>🤏 Pellizca en el vacío y mueve la mano: <b>gira</b> el modelo.</li>
+      <li>🤏🤏 Pellizca con las dos manos y sepáralas o júntalas: <b>acercar / alejar</b>.</li>
+      <li>✊ Sostén el <b>puño</b> hasta que se llene el círculo: todo vuelve a su lugar.</li>
+      <li>☝️ Apunta un momento a los <b>botones de la derecha</b>: expandir, reensamblar, cambiar de vista o de modelo.</li>
     </ul>
-    <small>V holograma / blindaje · Ratón: arrastra · rueda escala · E expandir · R reensamblar · M sonido · H ayuda</small>
+    <small>Consejo: mano a 40–80 cm de la cámara y con buena luz. Teclas: E expandir · R reensamblar · V vista · G modelo · M sonido · H ayuda</small>
   </aside>
 
   <div id="mode"></div>
@@ -50,7 +48,7 @@
   <div id="start">
     <div class="card">
       <h1>TALLER HOLOGRÁFICO</h1>
-      <p>Una armadura en holograma que manejas con las manos: expándela, toma sus piezas, gíralas, lánzalas y vuelve a armarla con el puño.</p>
+      <p>Un guantelete (o una armadura completa) en holograma que manejas con las manos: señala sus piezas, tómalas, lánzalas, expándelo y vuelve a armarlo con el puño.</p>
       <p class="muted">Diseño original. Todo se procesa en tu navegador; el video no sale de tu equipo. Mejor con sonido.</p>
       <button id="startBtn">Iniciar sistema</button>
     </div>

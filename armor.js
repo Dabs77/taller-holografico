@@ -312,6 +312,172 @@ const DEFS = [
   }),
 ];
 
+
+// ---------------------------------------------------------------- Guantelete (modelo aparte, a escala grande)
+const FA = limb(0.95, 0.14, 0.2, 0.03, 0.35); // antebrazo: delgado en la muñeca, grueso en el codo
+const FA_SZ = 0.8;
+const circle = (cx, cy, r, n = 28) => Array.from({ length: n }, (_, i) => [cx + r * Math.cos((-i / n) * TAU), cy + r * Math.sin((-i / n) * TAU)]);
+const PALM = [[-0.17, -0.06], [0.16, -0.06], [0.2, 0.1], [0.2, 0.43], [-0.19, 0.45], [-0.205, 0.2]];
+const shift = (pts, dx, dy) => pts.map(([x, y]) => [x + dx, y + dy]);
+
+function finger(b, lens, w, curl, spread, tipGlow = true) {
+  let parent = b.node(null, [0, 0, 0], [curl[0], 0, spread]);
+  lens.forEach((len, k) => {
+    if (k > 0) parent = b.node(parent, [0, lens[k - 1], 0], [curl[k], 0, 0]);
+    const last = k === lens.length - 1;
+    b.add(T(new THREE.CapsuleGeometry(w * 0.32, len * 0.7, 4, 12), { y: len / 2 }), "dark", { parent });
+    b.add(T(new RoundedBoxGeometry(w, len * (last ? 0.72 : 0.84), w * 0.62, 2, w * 0.2), { y: len * (last ? 0.4 : 0.5), z: -w * 0.12 }), "armor", { parent });
+    b.add(T(new RoundedBoxGeometry(w * 0.82, len * 0.62, w * 0.28, 2, w * 0.1), { y: len / 2, z: w * 0.24 }), "dark", { parent });
+    b.add(T(new THREE.CylinderGeometry(w * 0.3, w * 0.3, w * 1.04, 20), { rz: Math.PI / 2 }), "trim", { parent });
+    if (last) {
+      b.add(T(lathe(dome(w * 0.46, w * 0.42), { sz: 0.72 }), { y: len * 0.76, z: -w * 0.05 }), "armor", { parent });
+      if (tipGlow) b.add(T(new THREE.BoxGeometry(w * 0.12, len * 0.45, 0.004), { y: len * 0.42, z: -w * 0.44 }), "glow", { parent });
+    } else b.add(T(new RoundedBoxGeometry(w * 0.5, len * 0.5, 0.012, 1, 0.004), { y: len * 0.5, z: -w * 0.44 }), "trim", { parent });
+  });
+}
+
+const GLOVE = [
+  {
+    key: "estructura", name: "Estructura del antebrazo", pos: [0, -0.62, 0], dir: [0, -0.4, 0],
+    info: ["Chasis de fibra de carbono", "Sensores mioeléctricos: 32", "Masa: 1,1 kg"],
+    build(b) {
+      b.add(lathe(FA, { sz: FA_SZ }), "dark");
+      b.add(lathe([[0.2, -0.5], [0.215, -0.48], [0.215, -0.44], [0.205, -0.42]], { sz: FA_SZ }), "trim");
+    },
+  },
+  {
+    key: "dorsal", name: "Carcasa dorsal", pos: [0, -0.62, 0], dir: [0, -0.15, -1.3],
+    info: ["Blindaje de titanio laminado", "Espesor: 4 mm", "Masa: 0,8 kg"],
+    build(b) {
+      b.add(panel(FA, -0.42, 0.4, [Math.PI - 1.25, Math.PI + 1.25], 0.022, { taper: 0.08, sz: FA_SZ }), "armor");
+      b.add(panel(FA, -0.38, 0.36, [Math.PI - 0.1, Math.PI + 0.1], 0.036, { sz: FA_SZ }), "trim");
+      for (const s of [1, -1]) {
+        b.add(panel(FA, -0.3, 0.3, [Math.PI + s * 0.5 - 0.025, Math.PI + s * 0.5 + 0.025], 0.03, { sz: FA_SZ }), "glow");
+        b.add(panel(FA, -0.4, -0.25, [Math.PI + s * 0.62, Math.PI + s * 1.15], 0.032, { sz: FA_SZ }), "trim");
+      }
+    },
+  },
+  {
+    key: "ventral", name: "Carcasa ventral", pos: [0, -0.62, 0], dir: [0, -0.15, 1.3],
+    info: ["Placas segmentadas: 4", "Flexión de muñeca: 70°", "Masa: 0,6 kg"],
+    build(b) {
+      b.add(panel(FA, -0.4, 0.38, [-1.15, 1.15], 0.02, { taper: 0.08, sz: FA_SZ }), "armor");
+      for (let i = 0; i < 4; i++) b.add(panel(FA, -0.3 + i * 0.17, -0.27 + i * 0.17, [-1.05, 1.05], 0.03, { sz: FA_SZ }), "trim");
+    },
+  },
+  {
+    key: "hidraulica", name: "Sistema hidráulico", pos: [0, -0.62, 0], dir: [-1.4, -0.2, 0],
+    info: ["Pistones: 2 × 1 200 N", "Presión: 210 bar", "Masa: 0,5 kg"],
+    build(b) {
+      for (const s of [1, -1]) {
+        const x = s * 0.205;
+        b.add(T(new THREE.CylinderGeometry(0.026, 0.026, 0.36, 18), { x, y: -0.12 }), "trim");
+        b.add(T(new THREE.CylinderGeometry(0.013, 0.013, 0.34, 12), { x, y: 0.2 }), "dark");
+        for (const y of [-0.31, 0.37]) b.add(T(new RoundedBoxGeometry(0.05, 0.04, 0.06, 2, 0.01), { x, y }), "dark");
+        const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(x * 0.95, -0.3, 0.05), new THREE.Vector3(x * 1.06, 0.0, 0.06), new THREE.Vector3(x * 0.95, 0.3, 0.05), new THREE.Vector3(x * 0.8, 0.5, 0.04)]);
+        b.add(new THREE.TubeGeometry(curve, 40, 0.009, 8), "dark");
+      }
+    },
+  },
+  {
+    key: "modulo", name: "Módulo de energía", pos: [0, -0.38, -0.2], dir: [0, 0.1, -1.6],
+    info: ["Batería de estado sólido", "Carga: 87 %", "Autonomía: 4 h"],
+    build(b) {
+      b.add(new RoundedBoxGeometry(0.17, 0.22, 0.05, 3, 0.015), "armor");
+      b.add(T(new RoundedBoxGeometry(0.19, 0.24, 0.02, 2, 0.008), { z: 0.012 }), "trim");
+      for (let i = 0; i < 4; i++) b.add(T(new THREE.BoxGeometry(0.11, 0.012, 0.004), { y: 0.06 - i * 0.04, z: -0.027 }), "glow");
+    },
+  },
+  {
+    key: "muneca", name: "Muñequera", pos: [0, -0.1, 0], dir: [1.3, -0.1, 0],
+    info: ["Rodamiento de 2 ejes", "Giro: 180°", "Masa: 0,3 kg"],
+    build(b) {
+      b.add(lathe([[0.15, -0.055], [0.162, -0.04], [0.162, 0.04], [0.15, 0.055]], { sz: 0.8 }), "trim");
+      for (const y of [-0.02, 0.02]) b.add(lathe([[0.164, y - 0.006], [0.166, y], [0.164, y + 0.006]], { sz: 0.8 }), "dark");
+      for (let i = 0; i < 14; i++) {
+        const a = (i / 14) * TAU;
+        b.add(T(new THREE.BoxGeometry(0.02, 0.07, 0.01), { ry: a, x: Math.sin(a) * 0.168, z: Math.cos(a) * 0.168 * 0.8 }), "armor");
+      }
+    },
+  },
+  {
+    key: "palma", name: "Estructura de la mano", pos: [0, 0.2, 0], dir: [0, 0, 0],
+    info: ["Esqueleto articulado", "Actuadores: 19", "Masa: 0,7 kg"],
+    build(b) {
+      const g = new THREE.ExtrudeGeometry(new THREE.Shape(shift(PALM, 0, -0.2).map(([x, y]) => new THREE.Vector2(x, y))), { depth: 0.1, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 3 });
+      g.translate(0, 0, -0.05);
+      g.deleteAttribute("uv");
+      b.add(toCreasedNormals(g, 0.6), "dark");
+    },
+  },
+  {
+    key: "placapalma", name: "Placa palmar", pos: [0, 0.2, 0.07], dir: [0, -0.2, 1.2],
+    info: ["Disipador térmico", "Aleación titanio-niobio", "Masa: 0,2 kg"],
+    build(b) {
+      const o = shift([[-0.16, -0.04], [0.15, -0.04], [0.185, 0.1], [0.185, 0.4], [-0.17, 0.42], [-0.185, 0.2]], 0, -0.2);
+      b.add(plate(o, { holes: [circle(0, -0.01, 0.098)], depth: 0.014, vbend: [0.8, 0] }), "armor");
+    },
+  },
+  {
+    key: "repulsor", name: "Repulsor", pos: [0, 0.19, 0.085], dir: [0, 0, 1.9],
+    info: ["Emisor de plasma", "Potencia: 900 kW", "Enfriamiento: activo"],
+    build(b) {
+      b.add(new THREE.TorusGeometry(0.086, 0.013, 12, 48), "trim");
+      b.add(T(new THREE.CylinderGeometry(0.08, 0.08, 0.02, 40), { rx: Math.PI / 2, z: -0.01 }), "dark");
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * TAU;
+        b.add(T(new THREE.BoxGeometry(0.01, 0.03, 0.01), { rz: a, x: Math.cos(a + Math.PI / 2) * 0.062, y: Math.sin(a + Math.PI / 2) * 0.062, z: 0.004 }), "trim");
+      }
+      b.add(new THREE.TorusGeometry(0.036, 0.005, 8, 32), "trim");
+      b.add(T(new THREE.CircleGeometry(0.075, 40), { z: 0.001 }), "glow");
+    },
+  },
+  {
+    key: "placadorso", name: "Placa del dorso", pos: [0, 0.2, -0.07], dir: [0, 0.1, -1.3],
+    info: ["Blindaje con ventilación", "Ranuras de escape: 2", "Masa: 0,25 kg"],
+    build(b) {
+      const o = shift([[-0.17, -0.03], [0.16, -0.03], [0.19, 0.1], [0.19, 0.41], [-0.18, 0.43], [-0.195, 0.2]], 0, -0.2);
+      const slot = [[0.02, 0.02], [0.11, 0.1], [0.11, 0.06], [0.02, -0.02]];
+      b.add(T(plate(o, { holes: [slot, mirror(slot)], depth: 0.016, vbend: [0.8, 0] }), { ry: Math.PI }), "armor");
+      b.add(T(new THREE.BoxGeometry(0.24, 0.16, 0.004), { y: 0.04, z: 0.004 }), "glow");
+      b.add(T(new RoundedBoxGeometry(0.03, 0.28, 0.012, 2, 0.005), { y: -0.07, z: -0.014 }), "trim");
+    },
+  },
+  {
+    key: "nudillos", name: "Nudillera", pos: [0, 0.46, -0.045], dir: [0, 0.5, -1.2],
+    info: ["Placas de impacto: 4", "Absorción: 85 %", "Masa: 0,15 kg"],
+    build(b) {
+      [[0.145, 0.085], [0.05, 0.09], [-0.045, 0.083], [-0.135, 0.072]].forEach(([x, w]) => b.add(T(new RoundedBoxGeometry(w, 0.07, 0.05, 2, 0.015), { x }), "armor"));
+      b.add(T(new RoundedBoxGeometry(0.4, 0.028, 0.04, 2, 0.01), { y: -0.05, z: 0.006 }), "trim");
+    },
+  },
+  {
+    key: "indice", name: "Dedo índice", pos: [0.145, 0.48, 0], dir: [0.35, 1, 0.1],
+    info: ["Falanges: 3", "Actuadores: 4", "Sensor táctil: sí"],
+    build: (b) => finger(b, [0.19, 0.12, 0.095], 0.085, [0.08, 0.14, 0.16], -0.06),
+  },
+  {
+    key: "medio", name: "Dedo medio", pos: [0.05, 0.49, 0], dir: [0.05, 1, 0.1],
+    info: ["Falanges: 3", "Actuadores: 4", "Fuerza: 120 N"],
+    build: (b) => finger(b, [0.21, 0.135, 0.1], 0.09, [0.08, 0.14, 0.16], 0),
+  },
+  {
+    key: "anular", name: "Dedo anular", pos: [-0.045, 0.48, 0], dir: [-0.25, 1, 0.1],
+    info: ["Falanges: 3", "Actuadores: 4", "Fuerza: 100 N"],
+    build: (b) => finger(b, [0.195, 0.125, 0.095], 0.083, [0.08, 0.14, 0.16], 0.05),
+  },
+  {
+    key: "menique", name: "Dedo meñique", pos: [-0.135, 0.46, 0], dir: [-0.6, 1, 0.1],
+    info: ["Falanges: 3", "Actuadores: 3", "Fuerza: 70 N"],
+    build: (b) => finger(b, [0.15, 0.095, 0.08], 0.072, [0.1, 0.16, 0.18], 0.12),
+  },
+  {
+    key: "pulgar", name: "Pulgar", pos: [0.19, 0.06, 0.02], dir: [1.3, 0.3, 0.3],
+    info: ["Falanges: 3", "Oposición: 90°", "Fuerza de agarre: 300 N"],
+    build: (b) => finger(b, [0.15, 0.12, 0.095], 0.095, [0.35, 0.15, 0.2], -0.85),
+  },
+];
+
 // ---------------------------------------------------------------- Materiales
 const holoShader = {
   vertexShader: /* glsl */ `
@@ -370,8 +536,8 @@ const GLOW_HOLO = new THREE.Color("#c8f6ff");
 const GLOW_METAL = new THREE.Color("#5fe6ff").multiplyScalar(4);
 
 /** Crea las piezas: cada una es un grupo que se puede ver como holograma o como blindaje metálico. */
-export function buildArmor() {
-  return DEFS.map((def) => {
+export function buildArmor(kind = "armadura") {
+  return (kind === "guante" ? GLOVE : DEFS).map((def) => {
     const holo = { armor: holoMat(1), trim: holoMat(1.2), dark: holoMat(0.45) };
     const metal = Object.fromEntries(Object.entries(METAL).map(([k, v]) => [k, new THREE.MeshPhysicalMaterial({ ...v, side: THREE.DoubleSide })]));
     const line = new THREE.LineBasicMaterial({ color: HOLO.clone(), transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending });
@@ -382,11 +548,18 @@ export function buildArmor() {
     const meshes = [];
     const lines = [];
     const b = {
+      node(parent, pos = [0, 0, 0], rot = [0, 0, 0]) {
+        const n = new THREE.Group();
+        n.position.fromArray(pos);
+        n.rotation.fromArray(rot);
+        (parent ?? group).add(n);
+        return n;
+      },
       add(geo, type, opt = {}) {
         const m = new THREE.Mesh(geo, type === "glow" ? glow : holo[type]);
         if (opt.pos) m.position.copy(opt.pos);
         if (opt.quat) m.quaternion.copy(opt.quat);
-        group.add(m);
+        (opt.parent ?? group).add(m);
         if (type === "glow") return;
         const l = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 28), line);
         m.add(l);

@@ -5,6 +5,7 @@
   const W = innerWidth;
   const H = innerHeight;
   window.__hands = [];
+  window.__noise = 0; // px de temblor aleatorio en cada articulación
   function local(pose) {
     const P = [[0, 0]];
     const MCP = [[-30, -85], [-8, -90], [14, -86], [34, -78]];
@@ -25,7 +26,8 @@
   function place({ pose, x, y }) {
     const P = local(pose);
     const c = pose === "pinch" ? [(P[4][0] + P[8][0]) / 2, (P[4][1] + P[8][1]) / 2] : P[8];
-    const pts = P.map(([px, py]) => [x + px - c[0], y + py - c[1]]);
+    const n = window.__noise;
+    const pts = P.map(([px, py]) => [x + px - c[0] + (Math.random() * 2 - 1) * n, y + py - c[1] + (Math.random() * 2 - 1) * n]);
     const v = document.querySelector("#video");
     const vw = v.videoWidth || 1280;
     const vh = v.videoHeight || 720;
